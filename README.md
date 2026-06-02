@@ -161,8 +161,7 @@ weather/
 │   ├── hooks.py
 │   ├── colors.py
 │   └── cli.py
-├── tests/                # config / weather / tools / agent / hooks / colors / cli
-└── docs/superpowers/     # 设计 spec 与实现计划
+└── tests/                # config / weather / tools / agent / hooks / colors / cli
 ```
 
 ## 错误处理

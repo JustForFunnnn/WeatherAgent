@@ -40,10 +40,8 @@ class HookManager:
 
 
 def logging_hook(event, data):
-    """把每个生命周期事件打印成可读日志——含 LLM 状态与函数调用。
+    """把每个生命周期事件打印成可读日志——含 LLM 状态与函数调用。"""
 
-    函数调用相关的行用浅蓝色，错误用红色，其余日志不加颜色（对话上色在 cli 里处理）。
-    """
     if event == "before_llm_call":
         logger.info("→ 调用 LLM（第 %s 轮，%s 条消息）",
                     data.get("iteration"), data.get("message_count"))

@@ -7,3 +7,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+
+# 内部设计文档与工具产物（不公开）
+docs/
+uv.lock
