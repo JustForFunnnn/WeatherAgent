@@ -4,6 +4,7 @@ from openai import AzureOpenAI
 
 from weather_agent import tools
 from weather_agent.config import AzureConfig
+from weather_agent.hooks import HookManager
 
 SYSTEM_PROMPT = (
     "你是一个天气助手。当用户询问某个城市的天气时，调用 get_weather 工具获取"
@@ -15,35 +16,51 @@ MAX_TOOL_ITERATIONS = 5
 
 
 class WeatherAgent:
-    def __init__(self, client, deployment: str):
+    def __init__(self, client, deployment: str, hooks: HookManager = None):
         self.client = client
         self.deployment = deployment
+        self.hooks = hooks or HookManager()
         self.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
     @classmethod
-    def from_config(cls, config: AzureConfig) -> "WeatherAgent":
+    def from_config(cls, config: AzureConfig,
+                    hooks: HookManager = None) -> "WeatherAgent":
         client = AzureOpenAI(
             api_version=config.api_version,
             azure_endpoint=config.endpoint,
             api_key=config.api_key,
         )
-        return cls(client, config.deployment)
+        return cls(client, config.deployment, hooks=hooks)
 
     def handle(self, user_message: str) -> str:
         self.messages.append({"role": "user", "content": user_message})
-        for _ in range(MAX_TOOL_ITERATIONS):
-            response = self.client.chat.completions.create(
-                model=self.deployment,
-                messages=self.messages,
-                tools=tools.TOOLS,
-            )
+        for i in range(MAX_TOOL_ITERATIONS):
+            self.hooks.emit("before_llm_call",
+                            {"iteration": i + 1, "message_count": len(self.messages)})
+            try:
+                response = self.client.chat.completions.create(
+                    model=self.deployment,
+                    messages=self.messages,
+                    tools=tools.TOOLS,
+                )
+            except Exception as exc:
+                self.hooks.emit("on_error", {"error": exc})
+                raise
             msg = response.choices[0].message
+            tool_call_names = [tc.function.name for tc in (msg.tool_calls or [])]
+            self.hooks.emit("after_llm_call",
+                            {"tool_calls": tool_call_names, "content": msg.content})
             self.messages.append(self._assistant_message(msg))
             if not msg.tool_calls:
                 return msg.content or ""
             for tc in msg.tool_calls:
                 args = json.loads(tc.function.arguments or "{}")
+                self.hooks.emit("before_tool_call",
+                                {"name": tc.function.name, "arguments": args})
                 result = tools.dispatch(tc.function.name, args)
+                self.hooks.emit("after_tool_call",
+                                {"name": tc.function.name, "arguments": args,
+                                 "result": result})
                 self.messages.append({
                     "role": "tool",
                     "tool_call_id": tc.id,

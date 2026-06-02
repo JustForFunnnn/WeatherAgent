@@ -1,5 +1,6 @@
 from weather_agent.agent import WeatherAgent
 from weather_agent.config import load_config
+from weather_agent.hooks import create_logging_hooks, setup_logging
 
 EXIT_WORDS = ("exit", "quit", "退出")
 
@@ -25,8 +26,10 @@ def run_repl(agent, input_fn=input, output_fn=print):
 
 
 def main():
+    setup_logging()
     config = load_config()
-    agent = WeatherAgent.from_config(config)
+    hooks = create_logging_hooks()
+    agent = WeatherAgent.from_config(config, hooks=hooks)
     run_repl(agent)
 
 

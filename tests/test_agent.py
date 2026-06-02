@@ -1,7 +1,10 @@
 from types import SimpleNamespace
 
+import pytest
+
 from weather_agent import agent as agent_module
 from weather_agent.agent import WeatherAgent
+from weather_agent.hooks import HookManager
 
 
 def make_tool_call(call_id, name, arguments):
@@ -54,6 +57,45 @@ def test_handle_executes_tool_then_final(monkeypatch):
     tool_msgs = [m for m in a.messages if m.get("role") == "tool"]
     assert len(tool_msgs) == 1
     assert "晴" in tool_msgs[0]["content"]
+
+
+def test_handle_emits_lifecycle_hooks(monkeypatch):
+    monkeypatch.setattr(agent_module.tools, "dispatch",
+                        lambda name, args: {"city": args["city"], "condition": "晴"})
+    events = []
+    hooks = HookManager()
+    for ev in ("before_llm_call", "after_llm_call",
+               "before_tool_call", "after_tool_call"):
+        hooks.register(ev, lambda event, data: events.append(event))
+    responses = [
+        make_response(tool_calls=[
+            make_tool_call("c1", "get_weather", '{"city": "北京"}')]),
+        make_response(content="北京现在是晴天。"),
+    ]
+    client = make_client(responses)
+    a = WeatherAgent(client, "gpt-5-mini", hooks=hooks)
+    a.handle("北京天气")
+    assert events.count("before_llm_call") == 2   # 两轮 LLM 调用
+    assert events.count("before_tool_call") == 1
+    assert events.count("after_tool_call") == 1
+    assert "after_llm_call" in events
+
+
+def test_handle_emits_on_error(monkeypatch):
+    hooks = HookManager()
+    errors = []
+    hooks.register("on_error", lambda event, data: errors.append(data["error"]))
+
+    class BoomCompletions:
+        def create(self, **kwargs):
+            raise RuntimeError("api down")
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=BoomCompletions()))
+    a = WeatherAgent(client, "gpt-5-mini", hooks=hooks)
+    with pytest.raises(RuntimeError):
+        a.handle("北京天气")
+    assert len(errors) == 1
+    assert isinstance(errors[0], RuntimeError)
 
 
 def test_handle_returns_empty_string_when_content_none():
