@@ -42,7 +42,7 @@ class HookManager:
 def logging_hook(event, data):
     """把每个生命周期事件打印成可读日志——含 LLM 状态与函数调用。
 
-    只有函数调用相关的行用浅黄色，其余日志不加颜色（对话上色在 cli 里处理）。
+    函数调用相关的行用浅蓝色，错误用红色，其余日志不加颜色（对话上色在 cli 里处理）。
     """
     if event == "before_llm_call":
         logger.info("→ 调用 LLM（第 %s 轮，%s 条消息）",
@@ -50,18 +50,18 @@ def logging_hook(event, data):
     elif event == "after_llm_call":
         tool_calls = data.get("tool_calls") or []
         if tool_calls:
-            logger.info(colors.colorize("← LLM 请求函数调用: %s", "yellow"),
+            logger.info(colors.colorize("← LLM 请求函数调用: %s", "blue"),
                         ", ".join(tool_calls))
         else:
             logger.info("← LLM 返回最终回答")
     elif event == "before_tool_call":
-        logger.info(colors.colorize("  ⚙ 执行函数 %s(%s)", "yellow"),
+        logger.info(colors.colorize("  ⚙ 执行函数 %s(%s)", "blue"),
                     data.get("name"), data.get("arguments"))
     elif event == "after_tool_call":
-        logger.info(colors.colorize("  ✓ 函数 %s 返回 %s", "yellow"),
+        logger.info(colors.colorize("  ✓ 函数 %s 返回 %s", "blue"),
                     data.get("name"), data.get("result"))
     elif event == "on_error":
-        logger.error("✗ 出错: %s", data.get("error"))
+        logger.error(colors.colorize("✗ 出错: %s", "red"), data.get("error"))
 
 
 def create_logging_hooks():

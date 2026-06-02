@@ -47,7 +47,7 @@ def test_run_repl_skips_empty_input():
     assert agent.seen == []
 
 
-def test_run_repl_colors_conversation_green(monkeypatch):
+def test_run_repl_colors_assistant_reply_green(monkeypatch):
     monkeypatch.setattr("weather_agent.colors.supports_color", lambda: True)
     agent = FakeAgent(reply="北京是晴天")
     outputs = []
@@ -56,3 +56,15 @@ def test_run_repl_colors_conversation_green(monkeypatch):
                  output_fn=outputs.append)
     # 助手回复整行被绿色包裹
     assert any("\033[92m" in o and "北京是晴天" in o for o in outputs)
+
+
+def test_run_repl_user_prompt_is_yellow(monkeypatch):
+    monkeypatch.setattr("weather_agent.colors.supports_color", lambda: True)
+    seen_prompts = []
+
+    def capture_input(prompt=""):
+        seen_prompts.append(prompt)
+        return "exit"
+
+    cli.run_repl(FakeAgent(), input_fn=capture_input, output_fn=lambda *_: None)
+    assert any("\033[93m" in p for p in seen_prompts)  # 你> 提示符为黄色

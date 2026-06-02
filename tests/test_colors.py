@@ -22,7 +22,7 @@ def test_start_empty_when_not_supported(monkeypatch):
 
 
 def test_colors_has_expected_keys():
-    assert {"green", "yellow", "red"} <= set(colors.COLORS)
+    assert {"green", "yellow", "blue", "red"} <= set(colors.COLORS)
 
 
 def test_enable_windows_ansi_is_safe_off_windows(monkeypatch):

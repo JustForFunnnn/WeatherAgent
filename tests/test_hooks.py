@@ -46,11 +46,18 @@ def test_logging_hook_reports_function_call(caplog):
 
 # 事件→颜色的映射是 hooks 的职责（上色机制在 test_colors.py 验证）。
 # 注意：caplog.text 会剥离 ANSI 转义码，所以断言改用 records[...].getMessage()
-def test_function_call_line_is_yellow(monkeypatch, caplog):
+def test_function_call_line_is_blue(monkeypatch, caplog):
     monkeypatch.setattr("weather_agent.colors.supports_color", lambda: True)
     with caplog.at_level(logging.INFO, logger="weather_agent"):
         logging_hook("before_tool_call", {"name": "get_weather", "arguments": {}})
-    assert "\033[93m" in caplog.records[0].getMessage()  # 浅黄色
+    assert "\033[94m" in caplog.records[0].getMessage()  # 浅蓝色
+
+
+def test_error_line_is_red(monkeypatch, caplog):
+    monkeypatch.setattr("weather_agent.colors.supports_color", lambda: True)
+    with caplog.at_level(logging.INFO, logger="weather_agent"):
+        logging_hook("on_error", {"error": "boom"})
+    assert "\033[91m" in caplog.records[0].getMessage()  # 红色
 
 
 def test_general_log_line_has_no_color(monkeypatch, caplog):

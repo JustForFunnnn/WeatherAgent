@@ -23,8 +23,8 @@ def run_repl(agent, input_fn=input, output_fn=print):
     output_fn(_green("天气助手已启动。问我某个城市的天气，输入 exit / quit / 退出 结束。"))
     while True:
         try:
-            # 提示符与用户输入显示为绿色（持续上色，读完输入后再 reset）
-            user_input = input_fn(colors.start("green") + "你> ")
+            # 提示符与用户输入显示为黄色（持续上色，读完输入后再 reset）
+            user_input = input_fn(colors.start("yellow") + "你> ")
         except (EOFError, KeyboardInterrupt):
             _reset_terminal()
             output_fn(_green("再见！"))
