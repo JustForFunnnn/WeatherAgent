@@ -56,6 +56,12 @@ def test_handle_executes_tool_then_final(monkeypatch):
     assert "晴" in tool_msgs[0]["content"]
 
 
+def test_handle_returns_empty_string_when_content_none():
+    client = make_client([make_response(content=None)])
+    a = WeatherAgent(client, "gpt-5-mini")
+    assert a.handle("你好") == ""
+
+
 def test_handle_max_iterations(monkeypatch):
     monkeypatch.setattr(agent_module.tools, "dispatch",
                         lambda name, args: {"ok": True})

@@ -80,3 +80,10 @@ def test_get_current_weather_network_error(monkeypatch):
     monkeypatch.setattr("weather_agent.weather.requests.get", boom)
     assert weather.get_current_weather("北京") == {
         "error": "weather_service_unavailable", "city": "北京"}
+
+
+def test_get_current_weather_http_error(monkeypatch):
+    monkeypatch.setattr("weather_agent.weather.requests.get",
+                        lambda *a, **k: FakeResponse({}, status=500))
+    assert weather.get_current_weather("北京") == {
+        "error": "weather_service_unavailable", "city": "北京"}
