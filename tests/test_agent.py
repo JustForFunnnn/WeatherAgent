@@ -104,6 +104,25 @@ def test_handle_returns_empty_string_when_content_none():
     assert a.handle("你好") == ""
 
 
+def test_handle_tolerates_malformed_tool_arguments(monkeypatch):
+    captured = {}
+
+    def fake_dispatch(name, args):
+        captured["args"] = args
+        return {"ok": True}
+
+    monkeypatch.setattr(agent_module.tools, "dispatch", fake_dispatch)
+    responses = [
+        make_response(tool_calls=[make_tool_call("c1", "get_weather", "not json")]),
+        make_response(content="好的。"),
+    ]
+    client = make_client(responses)
+    a = WeatherAgent(client, "gpt-5-mini")
+    reply = a.handle("北京天气")
+    assert reply == "好的。"
+    assert captured["args"] == {}  # 非法 JSON 退化为空参数，不崩
+
+
 def test_handle_max_iterations(monkeypatch):
     monkeypatch.setattr(agent_module.tools, "dispatch",
                         lambda name, args: {"ok": True})

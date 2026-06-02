@@ -35,38 +35,48 @@ class WeatherAgent:
     def handle(self, user_message: str) -> str:
         self.messages.append({"role": "user", "content": user_message})
         for i in range(MAX_TOOL_ITERATIONS):
-            self.hooks.emit("before_llm_call",
-                            {"iteration": i + 1, "message_count": len(self.messages)})
-            try:
-                response = self.client.chat.completions.create(
-                    model=self.deployment,
-                    messages=self.messages,
-                    tools=tools.TOOLS,
-                )
-            except Exception as exc:
-                self.hooks.emit("on_error", {"error": exc})
-                raise
-            msg = response.choices[0].message
-            tool_call_names = [tc.function.name for tc in (msg.tool_calls or [])]
-            self.hooks.emit("after_llm_call",
-                            {"tool_calls": tool_call_names, "content": msg.content})
+            msg = self._call_llm(iteration=i + 1)
             self.messages.append(self._assistant_message(msg))
             if not msg.tool_calls:
                 return msg.content or ""
-            for tc in msg.tool_calls:
-                args = json.loads(tc.function.arguments or "{}")
-                self.hooks.emit("before_tool_call",
-                                {"name": tc.function.name, "arguments": args})
-                result = tools.dispatch(tc.function.name, args)
-                self.hooks.emit("after_tool_call",
-                                {"name": tc.function.name, "arguments": args,
-                                 "result": result})
-                self.messages.append({
-                    "role": "tool",
-                    "tool_call_id": tc.id,
-                    "content": json.dumps(result, ensure_ascii=False),
-                })
+            self._run_tool_calls(msg.tool_calls)
         return "抱歉，处理你的请求时出现了问题（工具调用次数过多）。"
+
+    def _call_llm(self, iteration: int):
+        """调用一次 LLM，触发前后 hook；出错时触发 on_error 并抛出。"""
+        self.hooks.emit("before_llm_call",
+                        {"iteration": iteration, "message_count": len(self.messages)})
+        try:
+            response = self.client.chat.completions.create(
+                model=self.deployment,
+                messages=self.messages,
+                tools=tools.TOOLS,
+            )
+        except Exception as exc:
+            self.hooks.emit("on_error", {"error": exc})
+            raise
+        msg = response.choices[0].message
+        tool_call_names = [tc.function.name for tc in (msg.tool_calls or [])]
+        self.hooks.emit("after_llm_call",
+                        {"tool_calls": tool_call_names, "content": msg.content})
+        return msg
+
+    def _run_tool_calls(self, tool_calls):
+        """依次执行模型请求的工具调用，把结果回填到消息历史。"""
+        for tc in tool_calls:
+            try:
+                args = json.loads(tc.function.arguments or "{}")
+            except json.JSONDecodeError:
+                args = {}  # 模型偶发非法 JSON 时退化为空参数，让其自纠而非崩溃
+            call_info = {"name": tc.function.name, "arguments": args}
+            self.hooks.emit("before_tool_call", call_info)
+            result = tools.dispatch(tc.function.name, args)
+            self.hooks.emit("after_tool_call", {**call_info, "result": result})
+            self.messages.append({
+                "role": "tool",
+                "tool_call_id": tc.id,
+                "content": json.dumps(result, ensure_ascii=False),
+            })
 
     @staticmethod
     def _assistant_message(msg) -> dict:
