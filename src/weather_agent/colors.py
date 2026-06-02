@@ -25,6 +25,14 @@ def colorize(text, color):
     return f"{COLORS[color]}{text}{RESET}"
 
 
+def start(color):
+    """返回颜色起始码（不带 reset），用于需要"持续上色"的场景（如输入提示符）。
+
+    终端不支持上色时返回空串。用完后需自行写入 RESET 关闭。
+    """
+    return COLORS[color] if supports_color() else ""
+
+
 def enable_windows_ansi():
     """在 Windows 旧版控制台里启用 ANSI 转义（Windows Terminal 默认已支持）。"""
     if sys.platform != "win32":

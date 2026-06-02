@@ -45,3 +45,14 @@ def test_run_repl_skips_empty_input():
                  input_fn=scripted_input(["", "exit"]),
                  output_fn=outputs.append)
     assert agent.seen == []
+
+
+def test_run_repl_colors_conversation_green(monkeypatch):
+    monkeypatch.setattr("weather_agent.colors.supports_color", lambda: True)
+    agent = FakeAgent(reply="北京是晴天")
+    outputs = []
+    cli.run_repl(agent,
+                 input_fn=scripted_input(["北京天气", "exit"]),
+                 output_fn=outputs.append)
+    # 助手回复整行被绿色包裹
+    assert any("\033[92m" in o and "北京是晴天" in o for o in outputs)

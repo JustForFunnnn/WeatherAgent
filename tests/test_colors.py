@@ -11,6 +11,16 @@ def test_colorize_plain_when_not_supported(monkeypatch):
     assert colors.colorize("hi", "green") == "hi"
 
 
+def test_start_returns_open_code_when_supported(monkeypatch):
+    monkeypatch.setattr(colors, "supports_color", lambda: True)
+    assert colors.start("green") == "\033[92m"
+
+
+def test_start_empty_when_not_supported(monkeypatch):
+    monkeypatch.setattr(colors, "supports_color", lambda: False)
+    assert colors.start("green") == ""
+
+
 def test_colors_has_expected_keys():
     assert {"green", "yellow", "red"} <= set(colors.COLORS)
 

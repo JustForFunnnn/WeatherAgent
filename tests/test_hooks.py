@@ -53,11 +53,12 @@ def test_function_call_line_is_yellow(monkeypatch, caplog):
     assert "\033[93m" in caplog.records[0].getMessage()  # 浅黄色
 
 
-def test_general_log_line_is_green(monkeypatch, caplog):
+def test_general_log_line_has_no_color(monkeypatch, caplog):
+    # 即使终端支持上色，非函数调用的日志也不加颜色
     monkeypatch.setattr("weather_agent.colors.supports_color", lambda: True)
     with caplog.at_level(logging.INFO, logger="weather_agent"):
         logging_hook("before_llm_call", {"iteration": 1, "message_count": 2})
-    assert "\033[92m" in caplog.records[0].getMessage()  # 浅绿色
+    assert "\033[" not in caplog.records[0].getMessage()
 
 
 def test_create_logging_hooks_emits_logs(caplog):
