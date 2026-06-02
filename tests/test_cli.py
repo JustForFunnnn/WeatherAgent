@@ -1,0 +1,47 @@
+from weather_agent import cli
+
+
+class FakeAgent:
+    def __init__(self, reply=None, error=False):
+        self.reply = reply
+        self.error = error
+        self.seen = []
+
+    def handle(self, msg):
+        self.seen.append(msg)
+        if self.error:
+            raise RuntimeError("boom")
+        return self.reply
+
+
+def scripted_input(lines):
+    it = iter(lines)
+    return lambda prompt="": next(it)
+
+
+def test_run_repl_normal_exchange():
+    agent = FakeAgent(reply="北京是晴天")
+    outputs = []
+    cli.run_repl(agent,
+                 input_fn=scripted_input(["北京天气", "exit"]),
+                 output_fn=outputs.append)
+    assert agent.seen == ["北京天气"]
+    assert any("北京是晴天" in o for o in outputs)
+
+
+def test_run_repl_handles_agent_error():
+    agent = FakeAgent(error=True)
+    outputs = []
+    cli.run_repl(agent,
+                 input_fn=scripted_input(["北京天气", "exit"]),
+                 output_fn=outputs.append)
+    assert any("暂时不可用" in o for o in outputs)
+
+
+def test_run_repl_skips_empty_input():
+    agent = FakeAgent(reply="x")
+    outputs = []
+    cli.run_repl(agent,
+                 input_fn=scripted_input(["", "exit"]),
+                 output_fn=outputs.append)
+    assert agent.seen == []
